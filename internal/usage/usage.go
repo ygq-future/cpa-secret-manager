@@ -137,6 +137,36 @@ type Record struct {
 // UnknownModel groups records that carried no model name.
 const UnknownModel = "unknown"
 
+// thinkingSuffixes are per-request thinking/reasoning effort suffixes appended
+// by the proxy/client that should be folded into the base model for usage
+// statistics.
+var thinkingSuffixes = []string{
+	"-xhigh",
+	"-high",
+	"-medium",
+	"-low",
+	"-minimal",
+	"-none",
+	"-off",
+	"-auto",
+	"-max",
+}
+
+// NormalizeModel strips a trailing thinking-level suffix (e.g. -low, -medium,
+// -high, -xhigh, -minimal) so that usage across thinking levels is aggregated
+// under the base model name. Empty names map to UnknownModel.
+func NormalizeModel(model string) string {
+	if model == "" {
+		return UnknownModel
+	}
+	for _, suffix := range thinkingSuffixes {
+		if len(model) > len(suffix) && model[len(model)-len(suffix):] == suffix {
+			return model[:len(model)-len(suffix)]
+		}
+	}
+	return model
+}
+
 // CloneBucket returns a deep copy of one bucket. Every field, including the
 // precise last-observation instant, must survive persistence and snapshots.
 func CloneBucket(bucket Bucket) Bucket {
@@ -170,10 +200,7 @@ func (a *Aggregator) Observe(record Record) {
 	if a == nil || record.Hash == "" {
 		return
 	}
-	model := record.Model
-	if model == "" {
-		model = UnknownModel
-	}
+	model := NormalizeModel(record.Model)
 	at := record.At
 	if at.IsZero() {
 		at = time.Now().UTC()
@@ -236,14 +263,17 @@ func (a *Aggregator) DeductFailures(entries []FailureRef) {
 			bucket.Failed--
 			a.dirty = true
 		}
-		model := entry.Model
-		if model == "" {
-			model = UnknownModel
-		}
+		model := NormalizeModel(entry.Model)
 		if mc, ok := bucket.Models[model]; ok && mc.Failed > 0 {
 			mc.Failed--
 			bucket.Models[model] = mc
 			a.dirty = true
+		} else if entry.Model != "" && entry.Model != model {
+			if mc, ok := bucket.Models[entry.Model]; ok && mc.Failed > 0 {
+				mc.Failed--
+				bucket.Models[entry.Model] = mc
+				a.dirty = true
+			}
 		}
 	}
 }
@@ -276,9 +306,10 @@ func (a *Aggregator) Range(start, end time.Time) map[string]KeyUsage {
 			matched = true
 			merged.Merge(bucket.Counters)
 			for model, counters := range bucket.Models {
-				modelUsage := merged.Models[model]
+				norm := NormalizeModel(model)
+				modelUsage := merged.Models[norm]
 				modelUsage.Merge(counters)
-				merged.Models[model] = modelUsage
+				merged.Models[norm] = modelUsage
 			}
 			if merged.FirstSeen.IsZero() || at.Before(merged.FirstSeen) {
 				merged.FirstSeen = at

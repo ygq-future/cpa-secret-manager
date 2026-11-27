@@ -277,3 +277,59 @@ func TestObserve_IsConcurrencySafe(t *testing.T) {
 		t.Fatalf("model requests = %d, want %d", got.Models["m"].Requests, workers*perWork)
 	}
 }
+
+func TestNormalizeModel(t *testing.T) {
+	cases := []struct {
+		in, want string
+	}{
+		{"", UnknownModel},
+		{"gemini-4-neon", "gemini-4-neon"},
+		{"gemini-4-neon-low", "gemini-4-neon"},
+		{"gemini-4-neon-medium", "gemini-4-neon"},
+		{"gemini-4-neon-high", "gemini-4-neon"},
+		{"gemini-4-neon-xhigh", "gemini-4-neon"},
+		{"gemini-4-neon-minimal", "gemini-4-neon"},
+		{"gemini-4-neon-none", "gemini-4-neon"},
+		{"gemini-4-neon-off", "gemini-4-neon"},
+		{"gemini-4-neon-auto", "gemini-4-neon"},
+		{"gemini-4-neon-max", "gemini-4-neon"},
+		{"claude-opus-4-6-thinking", "claude-opus-4-6-thinking"},
+		{"-low", "-low"},
+	}
+	for _, tc := range cases {
+		if got := NormalizeModel(tc.in); got != tc.want {
+			t.Errorf("NormalizeModel(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}
+
+func TestObserveAndRange_MergesThinkingVariants(t *testing.T) {
+	at := time.Date(2026, 4, 15, 10, 0, 0, 0, time.UTC)
+	aggregator := NewAggregator()
+	for _, model := range []string{
+		"gemini-4-neon",
+		"gemini-4-neon-low",
+		"gemini-4-neon-medium",
+		"gemini-4-neon-high",
+		"gemini-4-neon-xhigh",
+	} {
+		aggregator.Observe(Record{
+			Hash:   "h1",
+			Model:  model,
+			Detail: Detail{Input: 100, Output: 50, Total: 150},
+			At:     at,
+		})
+	}
+
+	got := aggregator.Range(at, at.Add(time.Hour))["h1"]
+	if len(got.Models) != 1 {
+		t.Fatalf("len(Models) = %d, want 1: %+v", len(got.Models), got.Models)
+	}
+	m, ok := got.Models["gemini-4-neon"]
+	if !ok {
+		t.Fatalf("missing gemini-4-neon in %+v", got.Models)
+	}
+	if m.Requests != 5 || m.Total != 750 {
+		t.Fatalf("gemini-4-neon = %+v, want Requests=5 Total=750", m)
+	}
+}
