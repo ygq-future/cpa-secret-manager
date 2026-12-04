@@ -659,8 +659,19 @@ const templateStyleResponsive = `
   white-space: normal;
   word-break: break-word;
   cursor: text;
+  opacity: 0;
+  transform: translateY(6px) scale(0.92);
+  transform-origin: top left;
+  pointer-events: none;
+  transition: opacity 140ms ease-in, transform 140ms ease-in;
 }
-.badge-models, .badge-models-warning {
+.model-tooltip-popover.is-visible {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+  transition: opacity 220ms cubic-bezier(0.16, 1, 0.3, 1), transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.badge-models, .badge-models-warning, .badge-quota, .badge-reset, .badge-expiry, .badge-remark {
   position: relative;
   cursor: pointer;
 }

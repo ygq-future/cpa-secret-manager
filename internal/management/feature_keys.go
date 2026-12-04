@@ -898,11 +898,108 @@ function quotaBadgeTitle(quota) {
   });
 }
 
+var activeModelTooltip = null;
+var modelTooltipShowTimer = null;
+var modelTooltipHideTimer = null;
+var modelTooltipRemoveTimer = null;
+
+function removeActiveModelTooltipNow() {
+  if (modelTooltipRemoveTimer) {
+    clearTimeout(modelTooltipRemoveTimer);
+    modelTooltipRemoveTimer = null;
+  }
+  if (activeModelTooltip && activeModelTooltip.parentNode) {
+    activeModelTooltip.parentNode.removeChild(activeModelTooltip);
+  }
+  activeModelTooltip = null;
+}
+
+function hideModelTooltip() {
+  if (modelTooltipHideTimer) {
+    clearTimeout(modelTooltipHideTimer);
+    modelTooltipHideTimer = null;
+  }
+  if (!activeModelTooltip) {
+    return;
+  }
+  var target = activeModelTooltip;
+  target.classList.remove('is-visible');
+  if (modelTooltipRemoveTimer) {
+    clearTimeout(modelTooltipRemoveTimer);
+  }
+  modelTooltipRemoveTimer = setTimeout(function () {
+    if (target.parentNode) {
+      target.parentNode.removeChild(target);
+    }
+    if (activeModelTooltip === target) {
+      activeModelTooltip = null;
+    }
+    modelTooltipRemoveTimer = null;
+  }, 160);
+}
+
+function scheduleHideModelTooltip() {
+  if (modelTooltipHideTimer) {
+    clearTimeout(modelTooltipHideTimer);
+  }
+  modelTooltipHideTimer = setTimeout(hideModelTooltip, 180);
+}
+
+function showModelTooltip(anchor, text) {
+  if (modelTooltipHideTimer) {
+    clearTimeout(modelTooltipHideTimer);
+    modelTooltipHideTimer = null;
+  }
+  removeActiveModelTooltipNow();
+  var pop = document.createElement('div');
+  pop.className = 'model-tooltip-popover';
+  pop.textContent = text;
+  pop.addEventListener('mouseenter', function () {
+    if (modelTooltipHideTimer) {
+      clearTimeout(modelTooltipHideTimer);
+      modelTooltipHideTimer = null;
+    }
+  });
+  pop.addEventListener('mouseleave', scheduleHideModelTooltip);
+  anchor.appendChild(pop);
+  activeModelTooltip = pop;
+  void pop.offsetHeight;
+  requestAnimationFrame(function () {
+    if (activeModelTooltip === pop) {
+      pop.classList.add('is-visible');
+    }
+  });
+}
+
+function bindCopyableTooltip(el, text) {
+  el.addEventListener('mouseenter', function () {
+    if (modelTooltipShowTimer) {
+      clearTimeout(modelTooltipShowTimer);
+      modelTooltipShowTimer = null;
+    }
+    if (modelTooltipHideTimer) {
+      clearTimeout(modelTooltipHideTimer);
+      modelTooltipHideTimer = null;
+    }
+    modelTooltipShowTimer = setTimeout(function () {
+      modelTooltipShowTimer = null;
+      showModelTooltip(el, text);
+    }, 220);
+  });
+  el.addEventListener('mouseleave', function () {
+    if (modelTooltipShowTimer) {
+      clearTimeout(modelTooltipShowTimer);
+      modelTooltipShowTimer = null;
+    }
+    scheduleHideModelTooltip();
+  });
+}
+
 // buildQuotaBadge renders the quota tag: gauge glyph plus used / limit.
 function buildQuotaBadge(quota) {
   var badge = document.createElement('span');
   badge.className = 'badge-quota';
-  badge.title = quotaBadgeTitle(quota);
+  bindCopyableTooltip(badge, quotaBadgeTitle(quota));
   badge.appendChild(iconMarkup('quota', ''));
   var text = document.createElement('span');
   if (quota.strategy === 'cost') {
@@ -921,7 +1018,7 @@ function buildQuotaBadge(quota) {
 function buildQuotaResetBadge(quota) {
   var badge = document.createElement('span');
   badge.className = 'badge-reset';
-  badge.title = tf('keys.quota_reset_title', { time: formatTimestamp(quota.reset_at) });
+  bindCopyableTooltip(badge, tf('keys.quota_reset_title', { time: formatTimestamp(quota.reset_at) }));
   badge.appendChild(iconMarkup('clock', ''));
   var text = document.createElement('span');
   text.textContent = formatRemaining(quota.reset_at);
@@ -952,7 +1049,7 @@ function buildExpiryBadge(entry) {
   var stamp = formatExpiryStamp(entry.expires_at);
   var badge = document.createElement('span');
   badge.className = 'badge-expiry' + (entry.expired ? ' is-expired' : '');
-  badge.title = tf('keys.expiry_title', { time: stamp });
+  bindCopyableTooltip(badge, tf('keys.expiry_title', { time: stamp }));
   badge.appendChild(iconMarkup('expiry', ''));
   var text = document.createElement('span');
   text.textContent = entry.expired ? t('keys.expiry_expired') : stamp;
@@ -995,7 +1092,7 @@ function buildKeyRow(index, value, remark, usage) {
   if (remark) {
     var remarkBadge = document.createElement('span');
     remarkBadge.className = 'badge badge-remark';
-    remarkBadge.title = remark;
+    bindCopyableTooltip(remarkBadge, remark);
     var remarkText = document.createElement('span');
     remarkText.textContent = remark;
     remarkBadge.appendChild(remarkText);
@@ -1014,7 +1111,7 @@ function buildKeyRow(index, value, remark, usage) {
     if (entryQuota.exceeded) {
       var exBadge = document.createElement('span');
       exBadge.className = 'badge-quota is-exceeded';
-      exBadge.title = quotaBadgeTitle(entryQuota);
+      bindCopyableTooltip(exBadge, quotaBadgeTitle(entryQuota));
       var exText = document.createElement('span');
       exText.textContent = t('keys.quota_exceeded');
       exBadge.appendChild(exText);
@@ -1025,54 +1122,6 @@ function buildKeyRow(index, value, remark, usage) {
     if (entryQuota.reset_at && ((entryQuota.strategy === 'token' && entryQuota.limit_value > 0) || (entryQuota.strategy === 'cost' && entryQuota.limit_cost > 0) || (entryQuota.strategy === 'dual' && (entryQuota.limit_value > 0 || entryQuota.limit_cost > 0)))) {
       tagRow.appendChild(buildQuotaResetBadge(entryQuota));
     }
-var activeModelTooltip = null;
-var modelTooltipHideTimer = null;
-
-function hideModelTooltip() {
-  if (modelTooltipHideTimer) {
-    clearTimeout(modelTooltipHideTimer);
-    modelTooltipHideTimer = null;
-  }
-  if (activeModelTooltip && activeModelTooltip.parentNode) {
-    activeModelTooltip.parentNode.removeChild(activeModelTooltip);
-  }
-  activeModelTooltip = null;
-}
-
-function scheduleHideModelTooltip() {
-  if (modelTooltipHideTimer) {
-    clearTimeout(modelTooltipHideTimer);
-  }
-  modelTooltipHideTimer = setTimeout(hideModelTooltip, 180);
-}
-
-function showModelTooltip(anchor, text) {
-  if (modelTooltipHideTimer) {
-    clearTimeout(modelTooltipHideTimer);
-    modelTooltipHideTimer = null;
-  }
-  hideModelTooltip();
-  var pop = document.createElement('div');
-  pop.className = 'model-tooltip-popover';
-  pop.textContent = text;
-  pop.addEventListener('mouseenter', function () {
-    if (modelTooltipHideTimer) {
-      clearTimeout(modelTooltipHideTimer);
-      modelTooltipHideTimer = null;
-    }
-  });
-  pop.addEventListener('mouseleave', scheduleHideModelTooltip);
-  anchor.appendChild(pop);
-  activeModelTooltip = pop;
-}
-
-function bindCopyableTooltip(el, text) {
-  el.addEventListener('mouseenter', function () {
-    showModelTooltip(el, text);
-  });
-  el.addEventListener('mouseleave', scheduleHideModelTooltip);
-}
-
     if (Array.isArray(entryQuota.allowed_models) && entryQuota.allowed_models.length > 0) {
       var mBadge = document.createElement('span');
       mBadge.className = 'badge-models';
@@ -1796,7 +1845,7 @@ function resetQuotaForm() {
   setQuotaInputValues(0);
   var costInput = byId('key-form-quota-cost-val');
   if (costInput) costInput.value = '';
-  setQuotaModeActive('token', true);
+  setQuotaModeActive('token', false);
   setQuotaModeActive('cost', false);
   syncQuotaModeUI([]);
 }
