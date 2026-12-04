@@ -3,6 +3,7 @@ package quota
 import (
 	"context"
 	"fmt"
+	"maps"
 	"strings"
 	"sync"
 	"time"
@@ -47,9 +48,7 @@ func (m *Manager) ModelPrices() map[string]ModelPrice {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	res := make(map[string]ModelPrice, len(m.modelPrices))
-	for k, v := range m.modelPrices {
-		res[k] = v
-	}
+	maps.Copy(res, m.modelPrices)
 	return res
 }
 
@@ -93,9 +92,7 @@ func (m *Manager) AllRules() map[string]Rule {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	res := make(map[string]Rule, len(m.rules))
-	for k, v := range m.rules {
-		res[k] = v
-	}
+	maps.Copy(res, m.rules)
 	return res
 }
 
@@ -112,9 +109,7 @@ func (m *Manager) AllStates() map[string]WindowState {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	res := make(map[string]WindowState, len(m.states))
-	for k, v := range m.states {
-		res[k] = v
-	}
+	maps.Copy(res, m.states)
 	return res
 }
 
@@ -123,13 +118,9 @@ func (m *Manager) Import(rules map[string]Rule, states map[string]WindowState) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.rules = make(map[string]Rule, len(rules))
-	for k, v := range rules {
-		m.rules[k] = v
-	}
+	maps.Copy(m.rules, rules)
 	m.states = make(map[string]WindowState, len(states))
-	for k, v := range states {
-		m.states[k] = v
-	}
+	maps.Copy(m.states, states)
 }
 
 // Forget removes rules and states for the given key hashes.
@@ -308,8 +299,9 @@ func isModelPermitted(allowed []string, model string) bool {
 	if trimmed == "" {
 		return true
 	}
+	normModel := usage.NormalizeModel(trimmed)
 	for _, a := range allowed {
-		if strings.EqualFold(strings.TrimSpace(a), trimmed) {
+		if strings.EqualFold(usage.NormalizeModel(strings.TrimSpace(a)), normModel) {
 			return true
 		}
 	}

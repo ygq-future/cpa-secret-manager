@@ -1135,10 +1135,10 @@ function buildKeyRow(index, value, remark, usage) {
       if (state.availableModelsLoaded && Array.isArray(state.availableModels)) {
         var hostSet = {};
         for (var hm = 0; hm < state.availableModels.length; hm++) {
-          hostSet[state.availableModels[hm]] = true;
+          hostSet[normalizeModelName(state.availableModels[hm])] = true;
         }
         for (var am = 0; am < entryQuota.allowed_models.length; am++) {
-          if (!hostSet[entryQuota.allowed_models[am]]) {
+          if (!hostSet[normalizeModelName(entryQuota.allowed_models[am])]) {
             missingModels.push(entryQuota.allowed_models[am]);
           }
         }
@@ -1604,7 +1604,23 @@ function isModelMissingFromHost(model) {
   if (!state.availableModelsLoaded || !Array.isArray(state.availableModels)) {
     return false;
   }
-  return state.availableModels.indexOf(model) === -1;
+  return state.availableModels.indexOf(normalizeModelName(model)) === -1;
+}
+
+var thinkingModelSuffixes = ['-minimal', '-low', '-medium', '-high', '-xhigh', '-none', '-off', '-auto', '-max'];
+
+function normalizeModelName(model) {
+  var raw = typeof model === 'string' ? model.trim() : '';
+  if (!raw) {
+    return '';
+  }
+  for (var i = 0; i < thinkingModelSuffixes.length; i++) {
+    var suffix = thinkingModelSuffixes[i];
+    if (raw.length > suffix.length && raw.slice(raw.length - suffix.length) === suffix) {
+      return raw.slice(0, raw.length - suffix.length);
+    }
+  }
+  return raw;
 }
 
 function loadAvailableModels(force) {
@@ -1619,7 +1635,8 @@ function loadAvailableModels(force) {
     .then(function (models) {
       var set = {};
       for (var i = 0; i < models.length; i++) {
-        if (models[i]) set[models[i]] = true;
+        var norm = normalizeModelName(models[i]);
+        if (norm) set[norm] = true;
       }
       var res = Object.keys(set).sort();
       if (generation === state.modelsGeneration) {

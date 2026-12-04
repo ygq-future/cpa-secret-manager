@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -53,23 +54,60 @@ var devCatalog = []struct {
 	name  string
 	price quota.ModelPrice
 }{
-	{"claude-opus-4-6-thinking", quota.ModelPrice{Input: 5, Output: 25, Cache: 0.5}},
-	{"claude-opus-5-5-high", quota.ModelPrice{Input: 4, Output: 20, Cache: 0.2}},
-	{"claude-sonnet-4-6", quota.ModelPrice{Input: 3, Output: 15, Cache: 0.3}},
-	{"claude-sonnet-5-5-high", quota.ModelPrice{Input: 2, Output: 10, Cache: 0.1}},
-	{"gemini-3-flash", quota.ModelPrice{Input: 0.5, Output: 3, Cache: 0.05}},
-	{"gemini-3.1-flash-image", quota.ModelPrice{Input: 0.5, Output: 60, Cache: 0}},
-	{"gemini-3.1-flash-lite", quota.ModelPrice{Input: 0.25, Output: 1.5, Cache: 0.025}},
-	{"gemini-3.5-flash-lite", quota.ModelPrice{Input: 0.3, Output: 2.5, Cache: 0.03}},
-	{"gemini-3.8-flash", quota.ModelPrice{Input: 0.75, Output: 3.75, Cache: 0.07}},
-	{"gemini-3.8-flash-high", quota.ModelPrice{Input: 0.75, Output: 3.75, Cache: 0.075}},
-	{"gemini-4-argon", quota.ModelPrice{Input: 2, Output: 10, Cache: 0.1}},
-	{"gemini-4-argon-high", quota.ModelPrice{Input: 2, Output: 10, Cache: 0.1}},
-	{"gemini-4-carbon", quota.ModelPrice{Input: 2, Output: 10, Cache: 0.1}},
-	{"gemini-omni-1.2-flash", quota.ModelPrice{Input: 1.5, Output: 9, Cache: 0}},
+	// GPT (12)
+	{"gpt-image-1.5", quota.ModelPrice{Input: 5, Output: 20, Cache: 0.5}},
+	{"gpt-image-2.5", quota.ModelPrice{Input: 5, Output: 20, Cache: 0.5}},
 	{"gpt-5.6-luna", quota.ModelPrice{Input: 0.2, Output: 1.2, Cache: 0.02}},
+	{"gpt-image-2.5-sunburst", quota.ModelPrice{Input: 5, Output: 20, Cache: 0.5}},
+	{"gpt-image-2.6-sunburst", quota.ModelPrice{Input: 5, Output: 20, Cache: 0.5}},
+	{"gpt-image-2.5-flare", quota.ModelPrice{Input: 5, Output: 20, Cache: 0.5}},
+	{"gpt-image-2.6-flare", quota.ModelPrice{Input: 5, Output: 20, Cache: 0.5}},
+	{"gpt-image-2.6", quota.ModelPrice{Input: 5, Output: 20, Cache: 0.5}},
+	{"gpt-6-chat-thinking", quota.ModelPrice{Input: 2, Output: 10, Cache: 0.2}},
 	{"gpt-5.6-terra", quota.ModelPrice{Input: 2, Output: 12, Cache: 0.2}},
-	{"hy4flash", quota.ModelPrice{Input: 0.14, Output: 0.28, Cache: 0.01}},
+	{"gpt-6-luna", quota.ModelPrice{Input: 0.5, Output: 2.5, Cache: 0.05}},
+	{"gpt-image-2", quota.ModelPrice{Input: 5, Output: 20, Cache: 0.5}},
+	// Claude (6)
+	{"claude-opus-5-5-medium", quota.ModelPrice{Input: 4, Output: 20, Cache: 0.2}},
+	{"claude-sonnet-5-5-low", quota.ModelPrice{Input: 2, Output: 10, Cache: 0.1}},
+	{"claude-sonnet-5-5-high", quota.ModelPrice{Input: 2, Output: 10, Cache: 0.1}},
+	{"claude-opus-5-5-high", quota.ModelPrice{Input: 4, Output: 20, Cache: 0.2}},
+	{"claude-opus-5-5-low", quota.ModelPrice{Input: 4, Output: 20, Cache: 0.2}},
+	{"claude-sonnet-5-5-medium", quota.ModelPrice{Input: 2, Output: 10, Cache: 0.1}},
+	// Gemini (22)
+	{"gemini-4-carbon-low", quota.ModelPrice{Input: 2, Output: 10, Cache: 0.1}},
+	{"gemini-4-carbon-high", quota.ModelPrice{Input: 2, Output: 10, Cache: 0.1}},
+	{"gemini-pro-orchestrator-argon", quota.ModelPrice{Input: 2, Output: 10, Cache: 0.1}},
+	{"gemini-4-hydrogen-medium", quota.ModelPrice{Input: 1, Output: 5, Cache: 0.05}},
+	{"gemini-4-hydrogen", quota.ModelPrice{Input: 1, Output: 5, Cache: 0.05}},
+	{"gemini-2.5-flash", quota.ModelPrice{Input: 0.3, Output: 2.5, Cache: 0.03}},
+	{"gemini-2.5-flash-lite", quota.ModelPrice{Input: 0.1, Output: 0.4, Cache: 0.01}},
+	{"gemini-4-neon-medium", quota.ModelPrice{Input: 1.5, Output: 7.5, Cache: 0.08}},
+	{"gemini-4-hydrogen-low", quota.ModelPrice{Input: 1, Output: 5, Cache: 0.05}},
+	{"gemini-4-neon-xhigh", quota.ModelPrice{Input: 1.5, Output: 7.5, Cache: 0.08}},
+	{"gemini-4-neon-low", quota.ModelPrice{Input: 1.5, Output: 7.5, Cache: 0.08}},
+	{"gemini-2.5-flash-thinking", quota.ModelPrice{Input: 0.3, Output: 2.5, Cache: 0.03}},
+	{"gemini-4-hydrogen-high", quota.ModelPrice{Input: 1, Output: 5, Cache: 0.05}},
+	{"gemini-4-carbon-medium", quota.ModelPrice{Input: 2, Output: 10, Cache: 0.1}},
+	{"gemini-4-hydrogen-tiered-xhigh", quota.ModelPrice{Input: 1, Output: 5, Cache: 0.05}},
+	{"gemini-4-neon-high", quota.ModelPrice{Input: 1.5, Output: 7.5, Cache: 0.08}},
+	{"gemini-3.5-flash-lite", quota.ModelPrice{Input: 0.3, Output: 2.5, Cache: 0.03}},
+	{"gemini-4-hydrogen-tiered-high", quota.ModelPrice{Input: 1, Output: 5, Cache: 0.05}},
+	{"gemini-4-hydrogen-xhigh", quota.ModelPrice{Input: 1, Output: 5, Cache: 0.05}},
+	{"gemini-3.1-flash-image", quota.ModelPrice{Input: 0.5, Output: 60, Cache: 0}},
+	{"gemini-pro-orchestrator-neon", quota.ModelPrice{Input: 2, Output: 10, Cache: 0.1}},
+	{"gemini-4-hydrogen-sonar", quota.ModelPrice{Input: 1, Output: 5, Cache: 0.05}},
+	// DeepSeek (2)
+	{"deepseek-v4.1-flash-sg", quota.ModelPrice{Input: 0.14, Output: 0.28, Cache: 0.01}},
+	{"deepseek-v4.1-flash", quota.ModelPrice{Input: 0.14, Output: 0.28, Cache: 0.01}},
+	// MiniMax (1)
+	{"minimax-m4", quota.ModelPrice{Input: 0.5, Output: 2.0, Cache: 0.05}},
+	// StepFun (1)
+	{"step-5", quota.ModelPrice{Input: 0.5, Output: 2.0, Cache: 0.05}},
+	// Other (3)
+	{"tab_jump_flash_lite_preview", quota.ModelPrice{Input: 0.1, Output: 0.4, Cache: 0.01}},
+	{"hy4flash-free", quota.ModelPrice{Input: 0, Output: 0, Cache: 0}},
+	{"tab_flash_lite_preview", quota.ModelPrice{Input: 0.1, Output: 0.4, Cache: 0.01}},
 }
 
 // devUsageModels is the three-model subset the seed endpoints spread usage
@@ -336,7 +374,7 @@ func (h *devHost) mutateKeys(r *http.Request) ([]string, bool, error) {
 	}
 }
 
-func (h *devHost) servePluginList(w http.ResponseWriter, r *http.Request) {
+func (h *devHost) servePluginList(w http.ResponseWriter, _ *http.Request) {
 	type menu struct {
 		Path        string `json:"path"`
 		Menu        string `json:"menu"`
@@ -567,9 +605,9 @@ func (h *devHost) handleSeedHistory(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 			return
 		}
-		for day := 0; day < days; day++ {
+		for day := range days {
 			requests := 1 + (index+day)%3
-			for n := 0; n < requests; n++ {
+			for n := range requests {
 				model := models[(index+day+n)%len(models)]
 				h.injectUsage(key, devCredentials[(index+day+n)%len(devCredentials)], model, historyStamp(base, day, time.Duration(n)*time.Minute), false, 0, "", usageDetail{
 					Input:     100 * (n + 1),
@@ -844,13 +882,7 @@ func (h *devHost) handleV1Models(w http.ResponseWriter, r *http.Request) {
 	if len(keys) > 0 {
 		auth := r.Header.Get("Authorization")
 		token := strings.TrimSpace(strings.TrimPrefix(auth, "Bearer "))
-		matched := false
-		for _, k := range keys {
-			if token == k {
-				matched = true
-				break
-			}
-		}
+		matched := slices.Contains(keys, token)
 		if !matched {
 			writeJSON(w, http.StatusUnauthorized, map[string]any{
 				"error": map[string]any{
