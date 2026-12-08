@@ -2516,3 +2516,158 @@ assertEq(
 		t.Fatalf("node execution failed: %v\noutput: %s", err, string(out))
 	}
 }
+
+func TestPage_HomepageAndCostModeTriggerModelDiscovery(t *testing.T) {
+	nodePath, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("node is not installed; skipping runtime JS evaluation test")
+	}
+
+	script := extractPageScript(t)
+	needed := []string{
+		"refreshAll",
+		"refreshKeys",
+		"loadKeys",
+		"loadAvailableModels",
+		"isModelMissingFromHost",
+		"normalizeModelName",
+		"renderModelsSelection",
+		"updateMissingModelsAlert",
+		"modelOptionItems",
+	}
+	var blocks []string
+	for _, name := range needed {
+		fn := extractJSFunction(script, name)
+		if fn == "" {
+			t.Fatalf("missing JS function %s", name)
+		}
+		blocks = append(blocks, fn)
+	}
+
+	testRunner := `
+var thinkingModelSuffixes = ['-minimal', '-low', '-medium', '-high', '-xhigh', '-none', '-off', '-auto', '-max', '-tiered'];
+var modelMultiSelect = null;
+var modelMultiToken = 0;
+var renderKeysCalls = 0;
+var hostModelsCalls = 0;
+var costMode = false;
+var currentHostModels = ['gpt-4o'];
+var currentHostKeys = ['sk-alpha'];
+var elements = {
+  'key-form-models-container': { innerHTML: '' },
+  'key-form-quota-no-priced-alert': { hidden: false },
+  'key-form-quota-missing-models-alert': { hidden: true },
+  'key-form-quota-missing-models-text': { textContent: '' }
+};
+var state = {
+  availableModels: [],
+  availableModelsLoaded: false,
+  availableModelsPending: null,
+  modelsGeneration: 0,
+  keys: [],
+  entries: [],
+  settings: null,
+  lastKeysSignature: null,
+  busy: false,
+  pendingRefresh: null,
+  authBlocked: false
+};
+var KEYS_PATH = '/v0/management/api-keys';
+var SETTINGS_PATH = '/v0/management/plugins/p/settings';
+function byId(id) { return elements[id] || null; }
+function t(k) { return k; }
+function tf(k, vars) { return k + ':' + JSON.stringify(vars); }
+function setKeysLoading() {}
+function setRefreshLoading() {}
+function setStatus() {}
+function showToast() {}
+function initDateRange() {}
+function isCostModeActive() { return costMode; }
+function readSelectedModels() { return modelMultiSelect ? modelMultiSelect.getSelected() : []; }
+function mountMultiSelect(cfg) {
+  return {
+    items: cfg.items,
+    selected: cfg.selected.slice(),
+    getSelected: function () { return this.selected.slice(); }
+  };
+}
+function formatCostValue(v) { return '$' + Number(v || 0).toFixed(3); }
+function syncDeletedModelPrices() {}
+function apiFetch(path) {
+  if (path === KEYS_PATH) {
+    return Promise.resolve({ 'api-keys': currentHostKeys.slice() });
+  }
+  return Promise.resolve({});
+}
+function loadEntries() {
+  state.entries = state.keys.map(function () {
+    return { quota: { enabled: true, allowed_models: ['gpt-4o', 'retired-model'] } };
+  });
+  return Promise.resolve();
+}
+function loadSettings() {
+  state.settings = { model_prices: { 'gpt-4o': { input: 1, output: 2, cache: 0.5 }, 'retired-model': { input: 1, output: 2, cache: 0.5 } } };
+  return Promise.resolve();
+}
+function renderKeys() {
+  renderKeysCalls += 1;
+}
+function fetchHostModels() {
+  hostModelsCalls += 1;
+  return Promise.resolve(currentHostModels.slice());
+}
+` + strings.Join(blocks, "\n") + `
+async function main() {
+  // 1. Initial homepage load must fetch host models and flag deleted models immediately.
+  await refreshAll({ silent: true });
+  await new Promise(function (r) { setTimeout(r, 10); });
+  if (hostModelsCalls !== 1 || !state.availableModelsLoaded) {
+    throw new Error('expected initial refreshAll to load available models once, calls=' + hostModelsCalls + ' loaded=' + state.availableModelsLoaded);
+  }
+  if (!isModelMissingFromHost('retired-model') || isModelMissingFromHost('gpt-4o')) {
+    throw new Error('expected retired-model flagged missing on homepage');
+  }
+  if (renderKeysCalls < 2) {
+    throw new Error('expected renderKeys re-run after host models resolve, got ' + renderKeysCalls);
+  }
+
+  // 2. When keys change on refreshKeys, availableModelsLoaded must reset before re-fetching.
+  currentHostKeys = ['sk-beta'];
+  currentHostModels = ['gpt-4o', 'retired-model'];
+  await refreshKeys({ silent: true });
+  await new Promise(function (r) { setTimeout(r, 10); });
+  if (hostModelsCalls !== 2 || !state.availableModelsLoaded) {
+    throw new Error('expected refreshKeys with keysChanged to reload available models, calls=' + hostModelsCalls);
+  }
+  if (isModelMissingFromHost('retired-model')) {
+    throw new Error('expected refreshed model catalog to include retired-model');
+  }
+
+  // 3. Cost-mode renderModelsSelection must still trigger model discovery when unloaded.
+  state.availableModels = [];
+  state.availableModelsLoaded = false;
+  currentHostModels = ['gpt-4o'];
+  costMode = true;
+  renderModelsSelection(['gpt-4o', 'retired-model']);
+  await new Promise(function (r) { setTimeout(r, 10); });
+  if (hostModelsCalls !== 3 || !state.availableModelsLoaded) {
+    throw new Error('expected cost-mode renderModelsSelection to load available models, calls=' + hostModelsCalls);
+  }
+  if (elements['key-form-quota-missing-models-alert'].hidden !== false) {
+    throw new Error('expected missing models alert visible in cost mode after models resolve');
+  }
+  var retiredItem = modelMultiSelect.items.find(function (it) { return it.value === 'retired-model'; });
+  if (!retiredItem || !retiredItem.tags || !retiredItem.tags.some(function (tag) { return tag.text === 'key_form.model_missing_tag'; })) {
+    throw new Error('expected retired-model option tagged missing in cost mode: ' + JSON.stringify(retiredItem));
+  }
+}
+main().catch(function (err) {
+  console.error(err);
+  process.exit(1);
+});
+`
+	cmd := exec.Command(nodePath, "-e", testRunner)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("node execution failed: %v\noutput: %s", err, string(out))
+	}
+}

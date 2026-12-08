@@ -496,6 +496,9 @@ function refreshAll(options) {
       return loadSettings();
     })
     .then(function () {
+      if (typeof loadAvailableModels === 'function') {
+        loadAvailableModels(true);
+      }
       setStatus(tf('shell.updated_at', { time: new Date().toLocaleTimeString() }), false);
     })
     .catch(function (error) {
@@ -574,6 +577,9 @@ function refreshKeys(options) {
   }
   return loadKeys()
     .then(function () {
+      if (!state.availableModelsLoaded && typeof loadAvailableModels === 'function') {
+        loadAvailableModels();
+      }
       setStatus(tf('shell.updated_at', { time: new Date().toLocaleTimeString() }), false);
     })
     .catch(function (error) {
@@ -617,6 +623,7 @@ function loadKeys() {
     state.keys = nextKeys;
     if (keysChanged) {
       state.availableModels = [];
+      state.availableModelsLoaded = false;
       state.availableModelsPending = null;
       state.modelsGeneration += 1;
     }
@@ -1793,6 +1800,13 @@ function renderModelsSelection(allowedModels) {
   }
 
   if (isCostModeActive()) {
+    if (!state.availableModelsLoaded) {
+      loadAvailableModels().then(function () {
+        if (token === modelMultiToken && state.availableModelsLoaded) {
+          renderModelsSelection(modelMultiSelect ? readSelectedModels() : allowed);
+        }
+      });
+    }
     var prices = (state.settings && state.settings.model_prices) || {};
     var allowedSet = {};
     for (var a = 0; a < allowed.length; a++) {
