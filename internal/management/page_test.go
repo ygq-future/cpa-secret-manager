@@ -1262,6 +1262,10 @@ var state = { settings: { retention_days: 30 } };
 		extract("retentionDays") + "\n" + extract("dateRangeBounds") + "\n" + extract("clampDateRange") + "\n" +
 		extract("presetWindow") + "\n" + extract("resolveDateRange") + "\n" + extract("restoreDateRange") + "\n" +
 		extract("saveDateRange") + `
+var DATE_RANGE_MILESTONE_DAYS = [7, 30, 60, 90, 180, 365];
+function t(key) { return key; }
+function tf(key, values) { return key + ':' + values.days; }
+` + extract("formatLastDaysLabel") + "\n" + extract("dateRangePresetDefs") + `
 function resolveStored() {
   var saved = restoreDateRange();
   return resolveDateRange(saved.mode, saved.start, saved.end);
@@ -1330,6 +1334,32 @@ if (custom.mode !== 'custom' || custom.start.getTime() !== customStart.getTime()
   console.error('custom window must survive untouched', custom);
   process.exit(1);
 }
+
+function assertModes(retention, expected) {
+  state.settings.retention_days = retention;
+  var actual = dateRangePresetDefs().map(function (item) { return item.mode; });
+  if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+    console.error('retention ' + retention + ': expected ' + JSON.stringify(expected) + ', got ' + JSON.stringify(actual));
+    process.exit(1);
+  }
+}
+
+assertModes(30, ['last_5_hours', 'last_7_days', 'last_30_days', 'this_month']);
+assertModes(60, ['last_5_hours', 'last_7_days', 'last_30_days', 'last_60_days', 'this_month']);
+assertModes(90, ['last_5_hours', 'last_7_days', 'last_30_days', 'last_60_days', 'last_90_days', 'this_month']);
+assertModes(45, ['last_5_hours', 'last_7_days', 'last_30_days', 'last_45_days', 'this_month']);
+assertModes(14, ['last_5_hours', 'last_7_days', 'last_14_days', 'this_month']);
+
+state.settings.retention_days = 90;
+var default90 = resolveDateRange('', null, null);
+if (default90.mode !== 'last_90_days') {
+  console.error('default mode for retention 90 should be last_90_days, got ' + default90.mode);
+  process.exit(1);
+}
+near(default90.start, dateRangeBounds().min, 1000, 'default90 start');
+
+var p90 = presetWindow('last_90_days');
+near(p90.start, new Date(now.getTime() - 90 * 86400 * 1000), 5000, 'last_90_days start');
 `
 	testScriptPath := filepath.Join(t.TempDir(), "test_date_range.js")
 	if err := os.WriteFile(testScriptPath, []byte(runner), 0o600); err != nil {

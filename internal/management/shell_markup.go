@@ -237,7 +237,7 @@ const shellModals = `  </main>
           <h2 id="date-range-title" class="date-dialog-title" data-i18n="range.calendar_title">Select date range</h2>
           <div id="date-selection-status" class="date-selection-status"></div>
         </div>
-        <div class="action-row">
+        <div class="action-row" id="date-range-presets">
           <button class="pill" type="button" data-preset="last_5_hours" data-i18n="range.last_5_hours">Last 5 hours</button>
           <button class="pill" type="button" data-preset="last_7_days" data-i18n="range.last_7_days">Last 7 days</button>
           <button class="pill" type="button" data-preset="last_30_days" data-i18n="range.last_30_days">Last 30 days</button>

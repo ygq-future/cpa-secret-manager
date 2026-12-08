@@ -2460,11 +2460,12 @@ function presetWindow(mode) {
   if (mode === 'last_5_hours') {
     return { start: new Date(now.getTime() - 5 * 3600 * 1000), end: now };
   }
-  if (mode === 'last_7_days') {
-    return { start: new Date(now.getTime() - 7 * 86400 * 1000), end: now };
-  }
-  if (mode === 'last_30_days') {
-    return { start: new Date(now.getTime() - 30 * 86400 * 1000), end: now };
+  var dayMatch = typeof mode === 'string' && mode.match(/^last_(\d+)_days$/);
+  if (dayMatch) {
+    var days = parseInt(dayMatch[1], 10);
+    if (days > 0) {
+      return { start: new Date(now.getTime() - days * 86400 * 1000), end: now };
+    }
   }
   if (mode === 'this_month') {
     return { start: new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0), end: now };
@@ -2487,7 +2488,7 @@ function resolveDateRange(mode, start, end) {
       window = { start: start, end: end };
     } else {
       var bounds = dateRangeBounds();
-      mode = retentionDays() === 30 ? 'last_30_days' : 'retention';
+      mode = 'last_' + retentionDays() + '_days';
       window = { start: bounds.min, end: bounds.max };
     }
   }
@@ -2597,6 +2598,7 @@ function openDateRangeModal() {
     timeEndInput.value = formatTimeStr(draftEnd);
   }
 
+  renderDateRangePresets();
   updatePresetButtons();
   updateDateSelectionStatus();
   renderDateCalendars();
@@ -2619,6 +2621,56 @@ function updateDateSelectionStatus() {
     statusEl.textContent = startText;
   } else {
     statusEl.textContent = startText + ' - ' + formatDateStr(draftEnd);
+  }
+}
+
+var DATE_RANGE_MILESTONE_DAYS = [7, 30, 60, 90, 180, 365];
+
+function formatLastDaysLabel(days) {
+  if (days === 1) {
+    return t('range.last_1_day');
+  }
+  if (days === 7) {
+    return t('range.last_7_days');
+  }
+  if (days === 30) {
+    return t('range.last_30_days');
+  }
+  return tf('range.last_days', { days: days });
+}
+
+function dateRangePresetDefs() {
+  var maxDays = retentionDays();
+  var presets = [{ mode: 'last_5_hours', label: t('range.last_5_hours') }];
+  var includedMax = false;
+  for (var i = 0; i < DATE_RANGE_MILESTONE_DAYS.length; i++) {
+    var days = DATE_RANGE_MILESTONE_DAYS[i];
+    if (days <= maxDays) {
+      presets.push({ mode: 'last_' + days + '_days', label: formatLastDaysLabel(days) });
+      if (days === maxDays) {
+        includedMax = true;
+      }
+    }
+  }
+  if (!includedMax) {
+    presets.push({ mode: 'last_' + maxDays + '_days', label: formatLastDaysLabel(maxDays) });
+  }
+  presets.push({ mode: 'this_month', label: t('range.this_month') });
+  return presets;
+}
+
+function renderDateRangePresets() {
+  var container = byId('date-range-presets');
+  if (!container) return;
+  var defs = dateRangePresetDefs();
+  container.textContent = '';
+  for (var i = 0; i < defs.length; i++) {
+    var btn = document.createElement('button');
+    btn.className = 'pill';
+    btn.type = 'button';
+    btn.setAttribute('data-preset', defs[i].mode);
+    btn.textContent = defs[i].label;
+    container.appendChild(btn);
   }
 }
 
@@ -3585,10 +3637,13 @@ function bindKeysEvents() {
     });
   }
 
-  var presetButtons = document.querySelectorAll('.pill[data-preset]');
-  for (var position = 0; position < presetButtons.length; position++) {
-    presetButtons[position].addEventListener('click', function () {
-      applyDateRangePreset(this.getAttribute('data-preset'));
+  var presetContainer = byId('date-range-presets');
+  if (presetContainer) {
+    presetContainer.addEventListener('click', function (event) {
+      var btn = event.target && event.target.closest ? event.target.closest('.pill[data-preset]') : null;
+      if (btn) {
+        applyDateRangePreset(btn.getAttribute('data-preset'));
+      }
     });
   }
 
