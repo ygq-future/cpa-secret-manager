@@ -198,4 +198,16 @@ func TestErrorsLogClearBefore(t *testing.T) {
 	if len(leftHash2) != 1 || !leftHash2[0].Time.Equal(t2) {
 		t.Fatalf("hash2 entries = %+v, want only t2 entry", leftHash2)
 	}
+
+	// Filtered clear by base model ID must also match entries recorded with thinking-level suffixes.
+	store.Record("hash3", errorslog.ErrorEntry{Time: t0, Model: "claude-opus-4-6-high", AuthID: "auth-c", StatusCode: 500, Message: "high"})
+	store.Record("hash3", errorslog.ErrorEntry{Time: t0, Model: "claude-opus-4-6-low", AuthID: "auth-c", StatusCode: 429, Message: "low"})
+	store.Record("hash3", errorslog.ErrorEntry{Time: t0, Model: "claude-opus-4-6-thinking", AuthID: "auth-c", StatusCode: 500, Message: "other model"})
+	if got := store.ClearBefore(errorslog.ClearFilter{Before: t1, Hash: "hash3", Model: "claude-opus-4-6"}); got != 2 {
+		t.Fatalf("normalized model clear removed %d, want 2", got)
+	}
+	leftHash3 := store.Query("hash3", time.Time{}, time.Time{})
+	if len(leftHash3) != 1 || leftHash3[0].Model != "claude-opus-4-6-thinking" {
+		t.Fatalf("hash3 entries = %+v, want only claude-opus-4-6-thinking", leftHash3)
+	}
 }

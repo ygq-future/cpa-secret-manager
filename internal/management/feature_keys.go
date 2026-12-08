@@ -1607,7 +1607,7 @@ function isModelMissingFromHost(model) {
   return state.availableModels.indexOf(normalizeModelName(model)) === -1;
 }
 
-var thinkingModelSuffixes = ['-minimal', '-low', '-medium', '-high', '-xhigh', '-none', '-off', '-auto', '-max'];
+var thinkingModelSuffixes = ['-minimal', '-low', '-medium', '-high', '-xhigh', '-none', '-off', '-auto', '-max', '-tiered'];
 
 function normalizeModelName(model) {
   var raw = typeof model === 'string' ? model.trim() : '';
@@ -2895,7 +2895,7 @@ function openFailuresModal(index, initialModel) {
   var startISO = state.dateRange && state.dateRange.start ? state.dateRange.start.toISOString() : '';
   var endISO = state.dateRange && state.dateRange.end ? state.dateRange.end.toISOString() : '';
   var initialHash = (index >= 0 && state.entries[index]) ? state.entries[index].hash : '';
-  var targetModel = typeof initialModel === 'string' ? initialModel : '';
+  var targetModel = typeof initialModel === 'string' ? normalizeModelName(initialModel) : '';
 
   var rangeTag = byId('failures-range-tag');
   if (rangeTag) {
@@ -3014,7 +3014,7 @@ function openFailuresModal(index, initialModel) {
     if (skipField !== 'auth' && filters.auth !== '' && (item.auth_id || '') !== filters.auth) {
       return false;
     }
-    if (skipField !== 'model' && filters.model !== '' && (item.model || '') !== filters.model) {
+    if (skipField !== 'model' && filters.model !== '' && normalizeModelName(item.model) !== filters.model) {
       return false;
     }
     if (skipField !== 'code' && filters.code !== '' && String(item.status_code || 0) !== filters.code) {
@@ -3150,7 +3150,7 @@ function openFailuresModal(index, initialModel) {
       var item = currentItems[i];
       var hash = item.hash || '';
       var auth = item.auth_id || '';
-      var model = item.model || '';
+      var model = normalizeModelName(item.model);
       var code = String(item.status_code || 0);
       if (hash && !hashSeen[hash]) {
         hashSeen[hash] = true;

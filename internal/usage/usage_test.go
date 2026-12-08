@@ -293,6 +293,7 @@ func TestNormalizeModel(t *testing.T) {
 		{"gemini-4-neon-off", "gemini-4-neon"},
 		{"gemini-4-neon-auto", "gemini-4-neon"},
 		{"gemini-4-neon-max", "gemini-4-neon"},
+		{"gemini-3.8-flash-tiered", "gemini-3.8-flash"},
 		{"claude-opus-4-6-thinking", "claude-opus-4-6-thinking"},
 		{"-low", "-low"},
 	}

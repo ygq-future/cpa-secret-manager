@@ -150,6 +150,7 @@ var thinkingSuffixes = []string{
 	"-off",
 	"-auto",
 	"-max",
+	"-tiered",
 }
 
 // NormalizeModel strips a trailing thinking-level suffix (e.g. -low, -medium,

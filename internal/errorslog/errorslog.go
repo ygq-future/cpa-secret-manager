@@ -12,6 +12,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"cpa-secret-manager/internal/usage"
 )
 
 // ErrorEntry represents a single failed request event.
@@ -287,7 +289,7 @@ func matchesClearFilter(item ErrorEntry, before time.Time, authID, model string,
 	if authID != "" && item.AuthID != authID {
 		return false
 	}
-	if model != "" && item.Model != model {
+	if model != "" && (item.Model == "" || usage.NormalizeModel(item.Model) != usage.NormalizeModel(model)) {
 		return false
 	}
 	if statusCode != nil && item.StatusCode != *statusCode {
