@@ -978,6 +978,60 @@ input[readonly] {
   color: var(--text-tertiary);
 }
 
+input[type="text"].select-trigger.select-inline-input {
+  width: 100%;
+  height: 34px;
+  min-height: 34px;
+  padding: 5px 28px 5px 10px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 12.5px;
+  line-height: 1.4;
+  outline: none;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition: border-color 150ms, box-shadow 150ms, background 150ms;
+}
+
+input[type="text"].select-trigger.select-inline-input:hover {
+  border-color: var(--text-secondary);
+}
+
+.select.is-open input[type="text"].select-trigger.select-inline-input,
+input[type="text"].select-trigger.select-inline-input:focus,
+input[type="text"].select-trigger.select-inline-input:focus-visible {
+  border-color: var(--text-primary);
+  box-shadow: 0 0 0 3px var(--bg-hover);
+  cursor: text;
+}
+
+input[type="text"].select-trigger.select-inline-input::placeholder {
+  color: var(--text-tertiary);
+}
+
+input[type="text"].select-trigger.select-inline-input.has-selected-placeholder::placeholder {
+  color: var(--text-secondary);
+}
+
+.select.has-clear input[type="text"].select-trigger.select-inline-input {
+  padding-right: 30px;
+}
+
+.select.is-inline-search > .select-arrow {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.select.is-inline-search.is-open > .select-arrow {
+  transform: translateY(-50%) rotate(180deg);
+}
+
 .select.has-clear .select-trigger {
   padding-right: 30px;
 }

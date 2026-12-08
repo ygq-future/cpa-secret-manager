@@ -1394,6 +1394,7 @@ func TestPage_KeySortingAndModelFailuresContract(t *testing.T) {
 		"placeholderKey: 'failures.all_keys'",
 		"clearTitleKey: 'failures.clear_filter'",
 		"emptyKey: 'failures.no_options'",
+		"inlineSearch: true",
 		"select-clear-action",
 		"failure-filter-code",
 		"failure-filter-model",

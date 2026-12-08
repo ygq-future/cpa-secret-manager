@@ -393,6 +393,10 @@ const templateStyleOverlays = `
   gap: 6px;
 }
 
+.failures-filter-bar input[type="text"].select-trigger.select-inline-input {
+  padding: 5px 28px 5px 8px;
+}
+
 .failures-filter-bar .failure-filter-code {
   flex: 0 0 112px;
 }

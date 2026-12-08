@@ -71,35 +71,65 @@ function mountSelect(config) {
   var options = config.options || [];
   var value = config.value === undefined ? (options[0] ? options[0].value : '') : config.value;
   var onChange = config.onChange;
-  var isSearchable = Boolean(config.searchable);
+  var isInlineSearch = Boolean(config.inlineSearch);
+  var isSearchable = Boolean(config.searchable) && !isInlineSearch;
+  var hasFilter = isSearchable || isInlineSearch;
   var searchQuery = '';
 
   container.className = container.className ? container.className + ' select' : 'select';
   if (isSearchable) {
     container.classList.add('is-searchable');
   }
+  if (isInlineSearch) {
+    container.classList.add('is-inline-search');
+  }
   container.textContent = '';
 
-  var trigger = document.createElement('button');
-  trigger.type = 'button';
-  trigger.className = 'select-trigger';
-  trigger.setAttribute('role', 'combobox');
-  trigger.setAttribute('aria-haspopup', 'listbox');
-  trigger.setAttribute('aria-expanded', 'false');
-  if (config.labelledBy) {
-    trigger.setAttribute('aria-labelledby', config.labelledBy);
-  }
-  if (config.titleKey) {
-    trigger.setAttribute('title', t(config.titleKey));
-    trigger.setAttribute('aria-label', t(config.titleKey));
-  }
+  var trigger = document.createElement(isInlineSearch ? 'input' : 'button');
+  trigger.className = isInlineSearch ? 'select-trigger select-inline-input' : 'select-trigger';
 
-  var label = document.createElement('span');
-  label.className = 'select-label';
-  trigger.appendChild(label);
+  var inlineInput = null;
+  var label = null;
+  var focusTarget = trigger;
+
+  if (isInlineSearch) {
+    trigger.type = 'text';
+    trigger.autocomplete = 'off';
+    trigger.spellcheck = false;
+    trigger.setAttribute('data-bwignore', 'true');
+    trigger.setAttribute('data-lpignore', 'true');
+    trigger.setAttribute('data-1p-ignore', 'true');
+    trigger.setAttribute('role', 'combobox');
+    trigger.setAttribute('aria-haspopup', 'listbox');
+    trigger.setAttribute('aria-expanded', 'false');
+    trigger.setAttribute('aria-autocomplete', 'list');
+    if (config.labelledBy) {
+      trigger.setAttribute('aria-labelledby', config.labelledBy);
+    }
+    if (config.titleKey) {
+      trigger.setAttribute('title', t(config.titleKey));
+      trigger.setAttribute('aria-label', t(config.titleKey));
+    }
+    inlineInput = trigger;
+  } else {
+    trigger.type = 'button';
+    trigger.setAttribute('role', 'combobox');
+    trigger.setAttribute('aria-haspopup', 'listbox');
+    trigger.setAttribute('aria-expanded', 'false');
+    if (config.labelledBy) {
+      trigger.setAttribute('aria-labelledby', config.labelledBy);
+    }
+    if (config.titleKey) {
+      trigger.setAttribute('title', t(config.titleKey));
+      trigger.setAttribute('aria-label', t(config.titleKey));
+    }
+    label = document.createElement('span');
+    label.className = 'select-label';
+    trigger.appendChild(label);
+  }
 
   var arrow = iconMarkup('chevron', 'select-arrow');
-  if (arrow) {
+  if (arrow && !isInlineSearch) {
     trigger.appendChild(arrow);
   }
 
@@ -142,7 +172,7 @@ function mountSelect(config) {
     searchInput = document.createElement('input');
     searchInput.type = 'text';
     searchInput.className = 'select-search-input';
-    searchInput.placeholder = config.searchPlaceholder || t('key_form.quota_models_search');
+    searchInput.placeholder = config.searchPlaceholderKey ? t(config.searchPlaceholderKey) : (config.searchPlaceholder || t('key_form.quota_models_search'));
     searchInput.autocomplete = 'off';
     searchInput.spellcheck = false;
     searchInput.setAttribute('data-bwignore', 'true');
@@ -166,6 +196,9 @@ function mountSelect(config) {
   menu.appendChild(optionsList);
 
   container.appendChild(trigger);
+  if (arrow && isInlineSearch) {
+    container.appendChild(arrow);
+  }
   if (clearAction) {
     container.appendChild(clearAction);
   }
@@ -200,27 +233,62 @@ function mountSelect(config) {
     return -1;
   }
 
+  function selectedTriggerText(index) {
+    if (index < 0) {
+      return '';
+    }
+    return optionTriggerLabel(options[index]);
+  }
+
+  function placeholderText() {
+    if (config.placeholderKey) {
+      return t(config.placeholderKey);
+    }
+    return config.placeholder || '';
+  }
+
   function updateTriggerLabel() {
     var index = indexOfValue(value);
     var hasValue = index >= 0;
-    if (hasValue) {
-      if (options[index].triggerParts && options[index].triggerParts.length) {
-        appendLabelParts(label, options[index].triggerParts);
+    if (isInlineSearch && inlineInput) {
+      var selectedText = hasValue ? selectedTriggerText(index) : '';
+      var defaultPlaceholder = placeholderText();
+      if (menu.hidden) {
+        inlineInput.value = selectedText;
+        inlineInput.placeholder = defaultPlaceholder;
+        inlineInput.classList.remove('has-selected-placeholder');
       } else {
-        label.textContent = optionTriggerLabel(options[index]);
+        inlineInput.value = searchQuery;
+        inlineInput.placeholder = selectedText || defaultPlaceholder;
+        inlineInput.classList.toggle('has-selected-placeholder', Boolean(selectedText));
       }
-      label.classList.remove('is-placeholder');
-    } else if (config.placeholderKey || config.placeholder) {
-      label.textContent = config.placeholderKey ? t(config.placeholderKey) : config.placeholder;
-      label.classList.add('is-placeholder');
-    } else {
-      label.textContent = '';
-      label.classList.remove('is-placeholder');
-    }
-    if (!config.titleKey) {
-      trigger.title = hasValue && (options[index].label !== undefined || options[index].i18n)
-        ? optionLabel(options[index])
-        : '';
+      if (!config.titleKey) {
+        var tip = hasValue && (options[index].label !== undefined || options[index].i18n)
+          ? optionLabel(options[index])
+          : '';
+        trigger.title = tip;
+        inlineInput.title = tip;
+      }
+    } else if (label) {
+      if (hasValue) {
+        if (options[index].triggerParts && options[index].triggerParts.length) {
+          appendLabelParts(label, options[index].triggerParts);
+        } else {
+          label.textContent = optionTriggerLabel(options[index]);
+        }
+        label.classList.remove('is-placeholder');
+      } else if (config.placeholderKey || config.placeholder) {
+        label.textContent = placeholderText();
+        label.classList.add('is-placeholder');
+      } else {
+        label.textContent = '';
+        label.classList.remove('is-placeholder');
+      }
+      if (!config.titleKey) {
+        trigger.title = hasValue && (options[index].label !== undefined || options[index].i18n)
+          ? optionLabel(options[index])
+          : '';
+      }
     }
     var showClear = Boolean(clearAction && hasValue);
     container.classList.toggle('has-clear', showClear);
@@ -230,7 +298,7 @@ function mountSelect(config) {
   }
 
   function filteredOptions() {
-    if (!isSearchable || !searchQuery) {
+    if (!hasFilter || !searchQuery) {
       return options;
     }
     var query = searchQuery.trim().toLowerCase();
@@ -245,6 +313,9 @@ function mountSelect(config) {
   }
 
   function renderMenu() {
+    if (isSearchable && searchInput && config.searchPlaceholderKey) {
+      searchInput.placeholder = t(config.searchPlaceholderKey);
+    }
     optionsList.textContent = '';
     var list = filteredOptions();
     if (list.length === 0) {
@@ -307,6 +378,67 @@ function mountSelect(config) {
     updateTriggerLabel();
   }
 
+  if (isInlineSearch && inlineInput) {
+    inlineInput.addEventListener('input', function (event) {
+      event.stopPropagation();
+      searchQuery = this.value;
+      if (menu.hidden) {
+        openMenu(true);
+      } else {
+        renderMenu();
+      }
+      setActive(0);
+    });
+    inlineInput.addEventListener('keydown', function (event) {
+      var key = event.key;
+      if (key === 'Escape') {
+        if (menu.hidden) {
+          return;
+        }
+        event.preventDefault();
+        event.stopPropagation();
+        closeMenu();
+        return;
+      }
+      if (key === 'Tab') {
+        closeMenu();
+        return;
+      }
+      if (key === 'Enter') {
+        event.preventDefault();
+        event.stopPropagation();
+        if (menu.hidden) {
+          openMenu();
+          return;
+        }
+        var nodes = optionNodes();
+        if (activeIndex >= 0 && nodes[activeIndex]) {
+          choose(nodes[activeIndex].getAttribute('data-value'));
+        } else if (nodes.length > 0) {
+          choose(nodes[0].getAttribute('data-value'));
+        }
+        return;
+      }
+      if (key === 'ArrowDown') {
+        event.preventDefault();
+        if (menu.hidden) {
+          openMenu();
+        } else {
+          moveActive(1);
+        }
+        return;
+      }
+      if (key === 'ArrowUp') {
+        event.preventDefault();
+        if (menu.hidden) {
+          openMenu();
+        } else {
+          moveActive(-1);
+        }
+        return;
+      }
+    });
+  }
   if (isSearchable && searchInput) {
     searchInput.addEventListener('input', function (event) {
       event.stopPropagation();
@@ -394,7 +526,7 @@ function mountSelect(config) {
     setActive(activeIndex + delta);
   }
 
-  function openMenu() {
+  function openMenu(preserveQuery) {
     if (state.openSelect && state.openSelect !== component) {
       state.openSelect.close();
     }
@@ -406,15 +538,19 @@ function mountSelect(config) {
       if (clearBtn) {
         clearBtn.hidden = true;
       }
-      renderMenu();
+    } else if (isInlineSearch && !preserveQuery) {
+      searchQuery = '';
     }
     menu.hidden = false;
+    if (hasFilter) {
+      renderMenu();
+    }
     container.classList.add('is-open');
     var fieldParent = container.closest('.field');
     if (fieldParent) {
       fieldParent.classList.add('has-open-select');
     }
-    trigger.setAttribute('aria-expanded', 'true');
+    focusTarget.setAttribute('aria-expanded', 'true');
     menu.classList.remove('is-dropup');
     var rect = menu.getBoundingClientRect();
     var boundaryBottom = window.innerHeight;
@@ -439,6 +575,8 @@ function mountSelect(config) {
           searchInput.focus();
         }
       }, 30);
+    } else if (isInlineSearch && inlineInput) {
+      inlineInput.focus();
     } else if (!menu.classList.contains('is-dropup') && modal) {
       setTimeout(function () {
         if (!menu.hidden && menu.scrollIntoView) {
@@ -450,12 +588,16 @@ function mountSelect(config) {
 
   function closeMenu() {
     menu.hidden = true;
+    if (isInlineSearch) {
+      searchQuery = '';
+      updateTriggerLabel();
+    }
     container.classList.remove('is-open');
     var fieldParent = container.closest('.field');
     if (fieldParent) {
       fieldParent.classList.remove('has-open-select');
     }
-    trigger.setAttribute('aria-expanded', 'false');
+    focusTarget.setAttribute('aria-expanded', 'false');
     if (state.openSelect === component) {
       state.openSelect = null;
     }
@@ -466,11 +608,11 @@ function mountSelect(config) {
     if (picked >= 0 && options[picked].disabled) {
       return;
     }
-    var changed = next !== value;
     value = next;
-    renderMenu();
+    searchQuery = '';
     closeMenu();
-    trigger.focus();
+    renderMenu();
+    focusTarget.focus();
     if (onChange) {
       onChange(next);
     }
@@ -478,6 +620,12 @@ function mountSelect(config) {
 
   trigger.addEventListener('click', function (event) {
     event.stopPropagation();
+    if (isInlineSearch && event.target === inlineInput) {
+      if (menu.hidden) {
+        openMenu();
+      }
+      return;
+    }
     if (menu.hidden) {
       openMenu();
     } else {
@@ -490,12 +638,13 @@ function mountSelect(config) {
       event.preventDefault();
       event.stopPropagation();
       value = '';
-      renderMenu();
+      searchQuery = '';
       closeMenu();
+      renderMenu();
       if (onChange) {
         onChange('');
       }
-      trigger.focus();
+      focusTarget.focus();
     });
   }
 
@@ -504,7 +653,7 @@ function mountSelect(config) {
     if (clearAction && event.target === clearAction) {
       return;
     }
-    if (isSearchable && event.target === searchInput) {
+    if ((isSearchable && event.target === searchInput) || (isInlineSearch && event.target === inlineInput)) {
       return;
     }
     if (key === 'Escape') {
@@ -514,7 +663,7 @@ function mountSelect(config) {
       event.preventDefault();
       event.stopPropagation();
       closeMenu();
-      trigger.focus();
+      focusTarget.focus();
       return;
     }
     if (key === 'Tab') {
